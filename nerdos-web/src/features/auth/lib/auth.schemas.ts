@@ -42,6 +42,15 @@ export const loginFormSchema = z.object({
   password: existingPasswordSchema,
 })
 
+/** Validates a six-digit email verification code. */
+export const otpCodeSchema = z.string().trim().regex(/^\d{6}$/, "Please enter the 6-digit verification code.")
+
+/** Validates the email and code submitted for verification. */
+export const verifyEmailFormSchema = z.object({ email: emailSchema, code: otpCodeSchema })
+
+/** Validates the email used to request another verification code. */
+export const resendVerificationFormSchema = z.object({ email: emailSchema })
+
 /** Describes the current user profile returned by the authentication API. */
 export const authUserSchema = z.object({
   id: z.string().min(1),

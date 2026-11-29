@@ -20,6 +20,7 @@ import { NotePage } from "@/features/library/pages/NotePage"
 import { SettingsPage } from "@/features/settings/pages/SettingsPage"
 import { LoginPage } from "@/features/auth/pages/LoginPage"
 import { SignupPage } from "@/features/auth/pages/SignupPage"
+import { VerifyEmailPage } from "@/features/auth/pages/VerifyEmailPage"
 
 function GuestOnlyRoute() {
   const session = useAuthSession()
@@ -42,7 +43,8 @@ export function Router(): ReactNode {
         <Route element={<GuestOnlyRoute />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<SignupPage />} />
-          {["verify-email", "forgot-password", "reset-password"].map((path) => <Route key={path} path={path} element={<AuthPlaceholder />} />)}
+          <Route path="verify-email" element={<VerifyEmailPage />} />
+          {["forgot-password", "reset-password"].map((path) => <Route key={path} path={path} element={<AuthPlaceholder />} />)}
         </Route>
 
         {/* Protected routes */}

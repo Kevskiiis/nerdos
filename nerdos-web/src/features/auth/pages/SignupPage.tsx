@@ -145,6 +145,7 @@ export function SignupPage() {
           {isSubmitting && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
           {isSubmitting ? "Creating account…" : "Create account"}
         </Button>
+        <p className="text-center text-sm text-muted-foreground">Already signed up and need a new code? <Link to="/verify-email" className="font-medium text-primary underline-offset-4 hover:underline">Verify email</Link></p>
       </form>
     </AuthCardLayout>
   )

@@ -38,3 +38,23 @@ export async function getCurrentUser(): Promise<AuthUser> {
     throw await parseApiError(error)
   }
 }
+
+/** Verifies an email code and returns the authenticated user. */
+export async function verifyEmail(payload: { email: string; code: string }): Promise<AuthUser> {
+  try {
+    const body = await apiClient.post(API_ENDPOINTS.auth.verifyEmail, { json: payload }).json<unknown>()
+    return authUserResponseSchema.parse(body).user
+  } catch (error) {
+    throw await parseApiError(error)
+  }
+}
+
+/** Requests a new verification code and returns the generic API response. */
+export async function resendVerification(payload: { email: string }): Promise<{ message: string }> {
+  try {
+    const body = await apiClient.post(API_ENDPOINTS.auth.resendVerification, { json: payload }).json<unknown>()
+    return registerResponseSchema.parse(body)
+  } catch (error) {
+    throw await parseApiError(error)
+  }
+}

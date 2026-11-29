@@ -1,151 +1,63 @@
-# Nerdos Web — Auth, Centralized API Layer & README Showcase Plan
+## Sprint 9: Email Verification Page (6-Digit OTP) & Resend Flow
 
-This plan introduces a centralized `ky` HTTP client, a single source of truth for API endpoints, mobile-first **Signup** and **Login** pages, and a professional `README.md` UI showcase backed by Playwright MCP screenshots.
-
-## Core Engineering Pillars (Enforce Across Every Sprint)
-
-1. **Scalability:**
-   - Centralize all HTTP configuration in `src/lib/api-client.ts` and all backend route paths in `src/config/api-endpoints.ts`. Feature modules must never hardcode URLs or instantiate their own HTTP clients.
-   - Keep `src/features/auth/` strictly isolated from `dashboard/`, `library/`, and `landing/`.
-2. **Maintainability & Clean Code:**
-   - Execute **one sprint per session**; never scaffold future sprints.
-   - Keep components small, single-responsibility, and typed end-to-end with TypeScript and Zod.
-   - Add a concise 1–2 sentence JSDoc comment (`/** ... */`) above every exported component, hook, schema, and helper function.
-   - Use existing Tailwind/shadcn semantic tokens (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`)—no ad-hoc hex colors.
-3. **Security Best Practices:**
-   - Send cross-site session cookies securely via `credentials: "include"`—never store session tokens in `localStorage` or `sessionStorage`.
-   - Never log passwords, tokens, or raw auth payloads to the console.
-   - Mirror backend Zod validation on the client for instant feedback while keeping `/login` password validation loose (`min(1).max(128)`) for forward-compatibility.
-   - Never expose raw stack traces or internal server details in UI error banners.
-4. **Reliability:**
-   - Configure `ky` with strict timeouts (`10_000ms`) and `retry: 0` on mutations so auth requests fail fast and never double-submit.
-   - Normalize all HTTP, timeout, and network failures through a single `parseApiError()` utility so every UI screen handles errors predictably.
-   - Verify every sprint with `pnpm exec tsc --noEmit && pnpm run build` and Playwright MCP before committing.
-5. **Progress Tracking & Git Hygiene:**
-   - Mark completed tasks as `[x]` in `PLAN.md` and include `PLAN.md` in each sprint's **local git commit**. **Never run `git push`.**
-
----
-
-## Sprint 6: Centralized `ky` API Client & Endpoint Registry
-
-**Goal:** Install `ky`, build a resilient, security-hardened API client configured for `nerdos-api` session cookies, and centralize all backend endpoints in one file so future route changes require a single edit.
-
-### Tasks
-- [x] Install `ky`: `pnpm add ky`.
-- [x] Create/update `src/config/env.ts` (and `.env.example`):
-  - Validate `VITE_API_BASE_URL` (e.g., `http://localhost:3000`) at startup using Zod and strip trailing slashes. Local Vite development defaults to `http://localhost:3000` when unset; non-development builds require an explicit valid API URL.
-- [x] Create `src/config/api-endpoints.ts`:
-  - Export a frozen `API_ENDPOINTS` registry (`as const`) grouped by domain with **no leading slashes** (required by ky's prefix handling):
-    ```ts
-    export const API_ENDPOINTS = {
-      auth: {
-        register: "api/v1/auth/register",
-        login: "api/v1/auth/login",
-        verifyEmail: "api/v1/auth/verify-email",
-        resendVerification: "api/v1/auth/resend-verification",
-        logout: "api/v1/auth/logout",
-        logoutAll: "api/v1/auth/logout-all",
-        me: "api/v1/auth/me",
-        forgotPassword: "api/v1/auth/forgot-password",
-        resetPassword: "api/v1/auth/reset-password",
-        changePassword: "api/v1/auth/change-password",
-      },
-    } as const;
-    ```
-- [x] Create `src/lib/api-client.ts`:
-  - Export `apiClient = ky.create({ ... })` configured with:
-    - `prefix: env.VITE_API_BASE_URL` (ky 2.x option)
-    - `credentials: "include"` (for `HttpOnly; Secure; SameSite=None` session cookies)
-    - `timeout: 10_000`
-    - `retry: 0` (fail fast; prevents duplicate auth submissions)
-    - Default `Accept: "application/json"` header.
-  - Export a typed `ApiError` class and `parseApiError(error: unknown): Promise<ApiError>` helper that safely extracts `nerdos-api`'s error contract (`code`, `message`, `retryable`, `details`) from `HTTPError` responses, with safe fallbacks for `TimeoutError` and offline/network errors.
-- [x] Mark all Sprint 6 tasks as `[x]` in `PLAN.md`.
-
-### Verification & Local Commit
-```bash
-pnpm exec tsc --noEmit && pnpm run build
-git add package.json pnpm-lock.yaml .env.example PLAN.md src/config/ src/lib/api-client.ts
-git commit -m "feat(api): add centralized ky client, endpoint registry, and error parser"
-```
-
----
-
-## Sprint 7: Auth API Module, Validation Schemas & Mobile-First Signup / Login Pages
-
-**Goal:** Build the isolated `src/features/auth/` API layer, frontend Zod schemas, and clean, mobile-first **Signup** (`/register`) and **Login** (`/login`) pages using `shadcn/ui`, verified in Playwright MCP.
+**Goal:** Replace the `/verify-email` placeholder with a modern, mobile-first 6-box verification code page using `shadcn/ui`'s `input-otp`, wire `POST /api/v1/auth/verify-email` and `POST /api/v1/auth/resend-verification` through the centralized `ky` client, and provide a frictionless recovery and resend flow for both new signups and returning unverified users.
 
 ### Tasks
 
-#### 1. Auth API & Validation Schemas (`src/features/auth/`)
-- [x] Create directories if missing: `mkdir -p src/features/auth/api src/features/auth/components src/features/auth/lib src/features/auth/pages`.
-- [x] Create `src/features/auth/api/auth.api.ts`:
-  - Export typed functions (`registerUser`, `loginUser`, `getCurrentUser`) using `apiClient` from `@/lib/api-client` and `API_ENDPOINTS.auth.*` from `@/config/api-endpoints`.
-  - Route all caught errors through `parseApiError()` so UI components always receive a clean, predictable `ApiError`.
-- [x] Create `src/features/auth/lib/auth.schemas.ts`:
-  - Mirror `nerdos-api`'s validation rules cleanly:
-    - `emailSchema`: trimmed, lowercased, max 254 chars, valid email.
-    - `nameSchema`: trimmed, required, max 128 chars (matches the API/Neon Auth `name` field).
-    - `newPasswordSchema` (for **Signup**): 12–128 printable ASCII characters (`/^[\x20-\x7E]+$/`), non-blank.
-    - `existingPasswordSchema` (for **Login**): `z.string().min(1, "Password is required.").max(128)` (loose for forward-compatibility).
-    - `signupFormSchema` (`name`, `email`, `password`) and `loginFormSchema` (`email`, `password`).
+#### 1. Install `shadcn/ui` OTP Primitive
+- [x] Use `shadcn` MCP (or `pnpm dlx shadcn@latest add input-otp`) to install `src/components/ui/input-otp.tsx` (installs `input-otp`).
 
-#### 2. Mobile-First Auth Shell & Pages (`src/features/auth/`)
-- [x] Use `shadcn` MCP to verify/install `card`, `input`, `label`, `button`, and `alert` in `src/components/ui/`.
-- [x] Create `src/features/auth/components/AuthCardLayout.tsx`:
-  - Centered, distraction-free mobile-first layout (`min-h-dvh flex flex-col items-center justify-center px-4 py-8`) with the Nerdos wordmark + `Beta` badge linking back to `/`, and a responsive `<Card className="w-full max-w-md">`.
-- [x] Create `src/features/auth/pages/SignupPage.tsx` (`/register`):
-  - Accessible form fields for `Full name`, `Email`, and `Password` (with show/hide toggle, `autoComplete` attributes, `text-base` to prevent iOS Safari auto-zoom, and a subtle *"At least 12 characters"* helper note).
-  - Full-width submit button (`min-h-[44px]`) with loading/disabled state to prevent double submissions.
-  - Map `ApiError` codes cleanly into user-friendly `<Alert variant="destructive">` messages (`EMAIL_ALREADY_EXISTS`, `VALIDATION_ERROR`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`).
-  - On `201` success, navigate to `/verify-email` (passing only the registered `email` in route state—never the password).
-  - Footer link: *"Already have an account? Log in"* -> `/login`.
-- [x] Create `src/features/auth/pages/LoginPage.tsx` (`/login`):
-  - Accessible form fields for `Email` and `Password` (with show/hide toggle, `autoComplete="current-password"`, and a `"Forgot password?"` link to `/forgot-password`).
-  - Full-width submit button (`min-h-[44px]`) with loading/disabled state.
-  - Map `ApiError` codes cleanly (`INVALID_CREDENTIALS`, `EMAIL_NOT_VERIFIED` with a direct link to `/verify-email`, `RATE_LIMITED`, `SERVICE_UNAVAILABLE`).
-  - On `200` success, refresh auth session state and navigate to `/dashboard`.
-  - Footer link: *"New to Nerdos? Create an account"* -> `/register`.
-- [x] Wire `LoginPage` (`/login`) and `SignupPage` (`/register`) into the **Guest-Only Auth** route group in `src/app/`.
+#### 2. Extend Auth Schemas & API Layer (`src/features/auth/`)
+- [x] Update `src/features/auth/lib/auth.schemas.ts`:
+  - Add `otpCodeSchema`: `z.string().trim().regex(/^\d{6}$/, "Please enter the 6-digit verification code.")`.
+  - Add `verifyEmailFormSchema`: `z.object({ email: emailSchema, code: otpCodeSchema })`.
+  - Add `resendVerificationFormSchema`: `z.object({ email: emailSchema })`.
+- [x] Update `src/features/auth/api/auth.api.ts`:
+  - Add `verifyEmail(payload: { email: string; code: string })` calling `apiClient.post(API_ENDPOINTS.auth.verifyEmail, { json: payload })` and returning the verified user profile.
+  - Add `resendVerification(payload: { email: string })` calling `apiClient.post(API_ENDPOINTS.auth.resendVerification, { json: payload })` and returning the generic confirmation message.
+  - Route all errors through `parseApiError()`.
 
-#### 3. Verification (Playwright MCP + Typecheck & Build)
+#### 3. Build `VerifyEmailPage` (`src/features/auth/pages/VerifyEmailPage.tsx`)
+- [x] Wrap the page in `AuthCardLayout` with a clear heading (*"Check your email"*) and concise instructions.
+- [x] **Smart Email & Navigation State Handling:**
+  - Read `{ email, fromLogin }` from router navigation state (passed from `/register` or `/login`).
+  - When `email` is prefilled, display it prominently (*"Enter the 6-digit code sent to **user@example.com**"*) with a subtle `"Use a different email"` button that reveals the editable `Email` input.
+  - When `fromLogin` is `true`, display a helpful non-intrusive hint (*"Need a fresh code? Tap **Resend code** below."*)—do **not** auto-resend on mount so an existing valid code isn't invalidated and rate limits aren't burned.
+  - When `email` is missing (e.g., page refresh or direct visit), render the `Email` input (`text-base`, `autoComplete="email"`) by default so the user is never stranded.
+- [x] **Modern 6-Box OTP Input:**
+  - Render `<InputOTP maxLength={6} pattern={REGEXP_ONLY_DIGITS} inputMode="numeric" autoComplete="one-time-code">` with 6 `<InputOTPSlot index={0..5} />` boxes (grouped 3–3 with `<InputOTPSeparator />` or 6 evenly spaced boxes, `h-12 w-11 sm:h-12 sm:w-12 text-lg`).
+  - Set `aria-invalid` on each `<InputOTPSlot />` when a validation or `INVALID_OR_EXPIRED_CODE` error is active.
+  - Ensure full copy-paste support (pasting a 6-digit code fills all 6 boxes automatically).
+- [x] **Verification Submit & Session Sync:**
+  - Full-width `Verify email` button (`min-h-[44px]`), disabled while submitting or when `code.length < 6`.
+  - On `200` success: hydrate/refresh the frontend auth session state with the returned user profile, then navigate to `/dashboard` (`replace: true`).
+  - On error: display clear `<Alert variant="destructive">` feedback:
+    - `INVALID_OR_EXPIRED_CODE` -> *"That code is invalid or has expired. Please try again or request a new code."* (clear and refocus the OTP input for effortless retry).
+    - `RATE_LIMITED` / `SERVICE_UNAVAILABLE` -> clear retryable message.
+- [x] **Resend Code Control + Cooldown:**
+  - Add a `"Didn't receive a code? Resend code"` button that validates `email` and calls `resendVerification({ email })`.
+  - Display the API's generic confirmation message (*"If an account exists for that email, a new verification code has been sent."*) so account existence is never leaked.
+  - Start a 60-second client-side cooldown timer (`Resend code in 59s`) after each resend to prevent accidental spam and stay within backend rate limits.
+- [x] Add a clean footer link back to `/login` (*"Already verified? Log in"*).
+- [x] Wire `VerifyEmailPage` to `/verify-email` in the **Guest-Only Auth** route group in `src/app/` (replacing the placeholder).
+
+#### 4. Wire Returning-User & Recovery Links
+- [x] On `LoginPage.tsx` (`/login`): when `EMAIL_NOT_VERIFIED` is returned, ensure the link to `/verify-email` passes `{ email, fromLogin: true }` in navigation state.
+- [x] On `SignupPage.tsx` (`/register`): add a subtle recovery link (*"Already signed up and need a new code? Verify email"*) pointing to `/verify-email` so users can recover if email delivery failed during registration.
+
+#### 5. Verification (Playwright MCP + Typecheck & Build)
 - [x] Run `pnpm exec tsc --noEmit && pnpm run build` and confirm zero errors.
-- [ ] Open `/register` and `/login` in **Playwright MCP** at **mobile (`375×812`)** and **desktop (`1440×900`)** (Playwright MCP and local Playwright are unavailable in the current environment):
-  - Confirm zero console errors and zero horizontal overflow on mobile.
-  - Verify client-side validation blocks empty submissions and 11-character passwords on `/register` with clear inline errors and zero network calls.
-  - Verify password show/hide toggle and navigation links between `/`, `/login`, and `/register`.
-- [ ] Mark all Sprint 7 tasks as `[x]` in `PLAN.md` after browser verification.
+- [x] Open `/verify-email` in local Playwright at **mobile (`375×812`)** and **desktop (`1440×900`)** (MCP Chrome unavailable; mocked API responses):
+  - Confirm zero console errors and zero horizontal overflow on mobile (all 6 OTP boxes fit comfortably on `375px`).
+  - **Direct visit / refresh check:** Confirm the fallback `Email` input renders when no navigation state is present.
+  - **Typing & copy-paste check:** Type digits into the OTP slots, verify non-digits (e.g., `"abc"`) are ignored, and test pasting `"123456"` to confirm all 6 slots populate.
+  - **Resend cooldown check:** Trigger resend and confirm the 60s cooldown timer activates and disables duplicate clicks.
+  - **Returning unverified user check:** Navigate from `/login` (with `{ email, fromLogin: true }`) and confirm the email is prefilled, the fresh-code hint is visible, and no auto-resend fires on mount.
+- [x] Mark all Sprint 9 tasks as `[x]` in `PLAN.md`.
 
 ### Verification & Local Commit
 ```bash
 pnpm exec tsc --noEmit && pnpm run build
-git add PLAN.md src/features/auth/ src/components/ui/ src/app/
-git commit -m "feat(auth): add ky auth API layer, schemas, and mobile-first signup and login pages"
-```
-
----
-
-## Sprint 8: Playwright MCP UI Snapshots & Professional `README.md` Showcase
-
-**Goal:** Capture clean, high-resolution UI screenshots of the new Landing, Signup, and Login pages using Playwright MCP, save them alongside the existing snapshots referenced in the root `README.md`, and upgrade `README.md` to showcase the app like a polished, production open-source repository.
-
-### Tasks
-- [x] Inspect the root `README.md` to locate the exact directory and naming convention used for existing UI snapshots/screenshots.
-- [x] Start the local `nerdos-web` dev server and capture screenshots in the existing snapshot directory using local Playwright (Playwright MCP was unavailable in this session):
-  - **Landing Page (`/`):** Desktop (`1440×900`, showing the Hero + interactive flashcard and/or full-page preview) and Mobile (`375×812`).
-  - **Note Demo Section (`/`):** Scrolled into view showing the live Plate rich-text editor demo.
-  - **Signup Page (`/register`):** Clean desktop (`1440×900`) or mobile (`375×812`) view.
-  - **Login Page (`/login`):** Clean desktop (`1440×900`) or mobile (`375×812`) view.
-- [x] Verify saved images are valid PNG files, have no page errors or unexpected console errors during capture, and use consistent filenames matching the repo's existing convention.
-- [x] Update the root `README.md` to present the new UI professionally (matching high-star open-source repos):
-  - Preserve existing project setup, tech stack, and architecture sections while keeping them crisp and accurate (including `ky`, `shadcn/ui`, `Plate`, and centralized API endpoints).
-  - Add/update a dedicated **Screenshots / UI Showcase** section using clean Markdown tables or `<p align="center">` layouts with descriptive `alt` text and captions so desktop and mobile views sit neatly side-by-side without overwhelming the page.
-  - Ensure all relative image paths in `README.md` resolve accurately to the saved snapshot files.
-- [x] Mark all Sprint 8 tasks as `[x]` in `PLAN.md`.
-
-### Verification & Local Commit
-```bash
-pnpm exec tsc --noEmit && pnpm run build
-git add PLAN.md README.md <existing-snapshot-directory>/
-git commit -m "docs(readme): add Playwright UI snapshots and showcase landing, signup, and login views"
+git add PLAN.md package.json pnpm-lock.yaml src/components/ui/input-otp.tsx src/features/auth/ src/app/
+git commit -m "feat(auth): implement 6-digit OTP verification page and resend flow"
 ```

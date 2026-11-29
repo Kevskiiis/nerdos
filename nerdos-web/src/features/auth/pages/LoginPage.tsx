@@ -69,7 +69,7 @@ export function LoginPage() {
         <AlertTitle>We couldn't log you in</AlertTitle>
         <AlertDescription>
           {getLoginErrorMessage(apiError)}
-          {apiError.code === "EMAIL_NOT_VERIFIED" && <> <Link to="/verify-email" state={{ email: values.email }} className="font-medium underline underline-offset-4">Verify your email</Link></>}
+          {apiError.code === "EMAIL_NOT_VERIFIED" && <> <Link to="/verify-email" state={{ email: values.email, fromLogin: true }} className="font-medium underline underline-offset-4">Verify your email</Link></>}
         </AlertDescription>
       </Alert>}
 
