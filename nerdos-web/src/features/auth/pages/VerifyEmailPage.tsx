@@ -38,7 +38,7 @@ export function VerifyEmailPage() {
   const [submitting, setSubmitting] = useState(false)
   const [resending, setResending] = useState(false)
   const [cooldownUntil, setCooldownUntil] = useState(0)
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(0)
   const otpRef = useRef<HTMLInputElement>(null)
   const inFlight = useRef(false)
   const queryClient = useQueryClient()
