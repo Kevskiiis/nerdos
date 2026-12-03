@@ -6,15 +6,9 @@ A unified, mobile-first study workspace that combines rich-text note-taking with
 
 ## Screenshots
 
-| Landing page — desktop | Landing page — mobile |
-| :---: | :---: |
-| ![Nerdos landing page on desktop](docs/images/landing_desktop_mvp.png) | ![Nerdos landing page on mobile](docs/images/landing_mobile_mvp.png) |
-
 | Create an account | Log in |
 | :---: | :---: |
 | ![Nerdos signup page](docs/images/signup_desktop_mvp.png) | ![Nerdos login page](docs/images/login_desktop_mvp.png) |
-
-![Interactive Plate note editor on the landing page](docs/images/note_demo_mvp.png)
 
 ### Study workspace
 
@@ -39,7 +33,7 @@ Students frequently split their study workflow across disconnected note editors 
 - **Active recall:** standard flip and typed-answer modes with FSRS interval previews
 - **Mobile-first UI:** responsive navigation and layouts designed from `375px` upward
 
-The library MVP currently uses an async repository backed by `localStorage`. Authentication uses the API; verify-email and password recovery pages are still placeholders.
+The library MVP currently uses an async repository backed by `localStorage`. Authentication and email-based password recovery use the API.
 
 ## Planned AI Learning Features
 

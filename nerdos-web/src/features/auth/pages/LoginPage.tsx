@@ -62,14 +62,14 @@ export function LoginPage() {
   return (
     <AuthCardLayout
       title="Welcome back"
-      description="Log in to continue learning with Nerdos."
-      footer={<>New to Nerdos? <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/register">Create an account</Link></>}
+      description="Pick up where you left off and keep learning."
+      footer={<>New to Nerdos? <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/register">Sign up</Link></>}
     >
       {apiError && <Alert variant="destructive" className="motion-feedback">
-        <AlertTitle>We couldn't log you in</AlertTitle>
+        <AlertTitle>We couldn't sign you in</AlertTitle>
         <AlertDescription>
           {getLoginErrorMessage(apiError)}
-          {apiError.code === "EMAIL_NOT_VERIFIED" && <> <Link to="/verify-email" state={{ email: values.email, fromLogin: true }} className="font-medium underline underline-offset-4">Verify your email</Link></>}
+          {apiError.code === "EMAIL_NOT_VERIFIED" && <> <Link to="/verify-email" state={{ email: values.email, flow: "login" }} className="font-medium underline underline-offset-4">Verify your email</Link></>}
         </AlertDescription>
       </Alert>}
 
@@ -78,6 +78,7 @@ export function LoginPage() {
           <Label htmlFor="login-email">Email</Label>
           <Input
             id="login-email"
+            className="h-11 rounded-lg"
             type="email"
             autoComplete="email"
             inputMode="email"
@@ -100,7 +101,7 @@ export function LoginPage() {
           <div className="relative">
             <Input
               id="login-password"
-              className="h-11 pr-12 text-base"
+              className="h-11 rounded-lg pr-12 text-base"
               type={passwordVisible ? "text" : "password"}
               autoComplete="current-password"
               required
@@ -112,7 +113,7 @@ export function LoginPage() {
             />
             <button
               type="button"
-              className="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center rounded-r-3xl text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center rounded-r-lg text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={passwordVisible ? "Hide password" : "Show password"}
               aria-pressed={passwordVisible}
               onClick={() => setPasswordVisible((visible) => !visible)}
@@ -123,10 +124,11 @@ export function LoginPage() {
           {fieldErrors.password && <p className="motion-feedback text-sm text-destructive" id="login-password-error">{fieldErrors.password}</p>}
         </div>
 
-        <Button className="min-h-11 w-full" type="submit" disabled={isSubmitting}>
+        <Button className="min-h-11 w-full rounded-lg" type="submit" disabled={isSubmitting}>
           {isSubmitting && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-          {isSubmitting ? "Logging in…" : "Log in"}
+          {isSubmitting ? "Signing in…" : "Sign in"}
         </Button>
+        <p className="text-center text-xs leading-relaxed text-muted-foreground">Review our <Link to="/terms" className="font-medium text-foreground underline underline-offset-4">Terms of Service</Link> and <Link to="/privacy" className="font-medium text-foreground underline underline-offset-4">Privacy Policy</Link>.</p>
       </form>
     </AuthCardLayout>
   )

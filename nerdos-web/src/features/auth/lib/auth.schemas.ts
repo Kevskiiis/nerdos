@@ -51,6 +51,12 @@ export const verifyEmailFormSchema = z.object({ email: emailSchema, code: otpCod
 /** Validates the email used to request another verification code. */
 export const resendVerificationFormSchema = z.object({ email: emailSchema })
 
+/** Validates the email for a password reset request. */
+export const forgotPasswordFormSchema = z.object({ email: emailSchema })
+
+/** Validates the reset token and new password before submission. */
+export const resetPasswordFormSchema = z.object({ token: z.string().min(1, "Request a new password reset link."), newPassword: newPasswordSchema })
+
 /** Describes the current user profile returned by the authentication API. */
 export const authUserSchema = z.object({
   id: z.string().min(1),

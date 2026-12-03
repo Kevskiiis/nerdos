@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useRef, useState, type FormEvent } from "react"
 import { Eye, EyeOff, LoaderCircle } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom"
 import { ApiError, parseApiError } from "@/lib/api-client"
@@ -21,6 +21,7 @@ export function SignupPage() {
   const [apiError, setApiError] = useState<ApiError | null>(null)
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const submissionInFlight = useRef(false)
 
   function updateField(field: SignupField, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -30,6 +31,7 @@ export function SignupPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submissionInFlight.current) return
     const result = signupFormSchema.safeParse(values)
     if (!result.success) {
       const nextErrors: Partial<Record<SignupField, string>> = {}
@@ -44,23 +46,26 @@ export function SignupPage() {
       return
     }
 
+    submissionInFlight.current = true
     setIsSubmitting(true)
     setApiError(null)
     try {
       await registerUser(result.data)
-      navigate("/verify-email", { state: { email: result.data.email } })
+      navigate("/verify-email", { state: { email: result.data.email, flow: "signup" } })
     } catch (error) {
       setApiError(error instanceof ApiError ? error : await parseApiError(error))
     } finally {
+      submissionInFlight.current = false
       setIsSubmitting(false)
     }
   }
 
   return (
     <AuthCardLayout
-      title="Create your account"
-      description="Make an account to start learning with Nerdos."
-      footer={<>Already have an account? <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/login">Log in</Link></>}
+      centeredHeader
+      title="Sign up"
+      description="Build better study habits, one session at a time."
+      footer={<>Already have an account? <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/login">Sign in</Link></>}
     >
       {apiError && <Alert variant="destructive" className="motion-feedback">
         <AlertTitle>We couldn't create your account</AlertTitle>
@@ -68,11 +73,12 @@ export function SignupPage() {
       </Alert>}
 
       <form className="space-y-4" noValidate onSubmit={handleSubmit}>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4">
         <div className="space-y-2">
           <Label htmlFor="signup-first-name">First name</Label>
           <Input
             id="signup-first-name"
+            className="h-11 rounded-lg"
             autoComplete="given-name"
             autoCapitalize="words"
             required
@@ -86,7 +92,7 @@ export function SignupPage() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="signup-last-name">Last name</Label>
-          <Input id="signup-last-name" autoComplete="family-name" autoCapitalize="words" required maxLength={128}
+          <Input id="signup-last-name" className="h-11 rounded-lg" autoComplete="family-name" autoCapitalize="words" required maxLength={128}
             value={values.lastName} onChange={(event) => updateField("lastName", event.target.value)}
             aria-invalid={Boolean(fieldErrors.lastName)} aria-describedby={fieldErrors.lastName ? "signup-last-name-error" : undefined} />
           {fieldErrors.lastName && <p className="motion-feedback text-sm text-destructive" id="signup-last-name-error">{fieldErrors.lastName}</p>}
@@ -97,6 +103,7 @@ export function SignupPage() {
           <Label htmlFor="signup-email">Email</Label>
           <Input
             id="signup-email"
+            className="h-11 rounded-lg"
             type="email"
             autoComplete="email"
             inputMode="email"
@@ -116,7 +123,7 @@ export function SignupPage() {
           <div className="relative">
             <Input
               id="signup-password"
-              className="h-11 pr-12 text-base"
+              className="h-11 rounded-lg pr-12 text-base"
               type={passwordVisible ? "text" : "password"}
               autoComplete="new-password"
               required
@@ -128,7 +135,7 @@ export function SignupPage() {
             />
             <button
               type="button"
-              className="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center rounded-r-3xl text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute inset-y-0 right-0 inline-flex min-h-11 w-11 items-center justify-center rounded-r-lg text-muted-foreground transition-colors duration-200 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={passwordVisible ? "Hide password" : "Show password"}
               aria-pressed={passwordVisible}
               onClick={() => setPasswordVisible((visible) => !visible)}
@@ -141,11 +148,13 @@ export function SignupPage() {
             : <p className="text-xs text-muted-foreground" id="signup-password-help">At least 12 characters.</p>}
         </div>
 
-        <Button className="min-h-11 w-full" type="submit" disabled={isSubmitting}>
+        <Button className="min-h-11 w-full rounded-lg" type="submit" disabled={isSubmitting}>
           {isSubmitting && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-          {isSubmitting ? "Creating account…" : "Create account"}
+          {isSubmitting ? "Signing up…" : "Sign up"}
         </Button>
-        <p className="text-center text-sm text-muted-foreground">Already signed up and need a new code? <Link to="/verify-email" className="font-medium text-primary underline-offset-4 hover:underline">Verify email</Link></p>
+        <div className="space-y-3 text-center text-xs leading-relaxed text-muted-foreground">
+          <p>By clicking Sign up, you agree to Nerdos’ <Link to="/terms" className="font-medium text-foreground underline underline-offset-4">Terms of Service</Link> and acknowledge that you have read our <Link to="/privacy" className="font-medium text-foreground underline underline-offset-4">Privacy Policy</Link>.</p>
+        </div>
       </form>
     </AuthCardLayout>
   )

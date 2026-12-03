@@ -58,3 +58,21 @@ export async function resendVerification(payload: { email: string }): Promise<{ 
     throw await parseApiError(error)
   }
 }
+
+/** Requests a password reset link without revealing whether the account exists. */
+export async function requestPasswordReset(payload: { email: string }): Promise<{ message: string }> {
+  try {
+    return registerResponseSchema.parse(await apiClient.post(API_ENDPOINTS.auth.forgotPassword, { json: payload }).json<unknown>())
+  } catch (error) {
+    throw await parseApiError(error)
+  }
+}
+
+/** Submits a reset token and new password to the API. */
+export async function resetPassword(payload: { token: string; newPassword: string }): Promise<{ message: string }> {
+  try {
+    return registerResponseSchema.parse(await apiClient.post(API_ENDPOINTS.auth.resetPassword, { json: payload }).json<unknown>())
+  } catch (error) {
+    throw await parseApiError(error)
+  }
+}
