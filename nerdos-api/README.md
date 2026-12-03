@@ -126,9 +126,9 @@ curl -i -X POST http://localhost:3000/api/v1/auth/register \
   -d '{"name":"Test User","email":"test@example.com","password":"a-long-test-password"}'
 ```
 
-Registration accepts a `name`, email, and password. New passwords must be 12–128 characters, contain printable ASCII only, and not be blank. Verification and reset codes must be six digits. Existing passwords can be shorter when signing in. The API requests a verification code after signup; configure Neon Auth for email signup and code verification. Verification requires Neon to return a session cookie for automatic sign-in.
+Registration accepts a `name`, email, and password. New passwords must be 12–128 characters, contain printable ASCII only, and not be blank. Email verification codes must be six digits. Existing passwords can be shorter when signing in. The API requests a verification code after signup; configure Neon Auth for email signup and code verification. Verification requires Neon to return a session cookie for automatic sign-in.
 
-Registration and sending its verification code are separate operations. An error on the second step can occur after the account has already been created; check Neon Auth before retrying. Password reset similarly changes the password before signing in and revoking sessions, so a later failure can leave the password changed.
+Registration and sending its verification code are separate operations. An error on the second step can occur after the account has already been created; check Neon Auth before retrying. Password reset uses an emailed link: `POST /forgot-password` accepts `{ "email": "..." }`, and `POST /reset-password` accepts `{ "token": "...", "newPassword": "..." }`. Configure Neon Auth to revoke sessions on password reset, trust each environment's `CLIENT_ORIGIN`, and deliver reset emails. The API derives the reset link destination from `CLIENT_ORIGIN`; it never accepts a caller-supplied redirect.
 
 ### Rate limiting
 

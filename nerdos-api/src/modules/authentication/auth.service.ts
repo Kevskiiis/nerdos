@@ -7,7 +7,7 @@ import { mapAuthError } from './auth.errors.js';
 import { authUserSchema } from './auth.schemas.js';
 
 const verificationMessage = { message: 'If the account exists, a verification code has been sent.' };
-const resetMessage = { message: 'If the account exists, a password reset code has been sent.' };
+const resetMessage = { message: 'If an account exists for that email, a password reset link has been sent.' };
 const unavailable = () => new AppError({ status: 503, code: ErrorCode.SERVICE_UNAVAILABLE, detail: 'Authentication service unavailable.', retryable: true });
 
 function isMissingUser(error: unknown): boolean {
@@ -42,7 +42,6 @@ export function createAuthService(authClient: AuthClient) {
     async register(input: { name: string; email: string; password: string }) {
       return call(async () => {
         await authClient.signUp(input);
-        await authClient.resendVerification({ email: input.email });
         return { message: 'Account created. Check your email for a verification code.' };
       });
     },
@@ -81,13 +80,9 @@ export function createAuthService(authClient: AuthClient) {
       await emailAction(() => authClient.forgotPassword(input));
       return resetMessage;
     },
-    async resetPassword(input: { email: string; code: string; newPassword: string }) {
+    async resetPassword(input: { token: string; newPassword: string }) {
       return call(async () => {
         await authClient.resetPassword(input);
-        const signIn = await authClient.signIn({ email: input.email, password: input.newPassword });
-        const cookie = sessionCookie(signIn.setCookies);
-        if (!cookie) throw unavailable();
-        await authClient.revokeAllSessions(cookie);
         return { message: 'Password reset.', setCookies: clearCookies() };
       });
     },

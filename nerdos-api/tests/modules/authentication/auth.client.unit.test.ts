@@ -48,16 +48,18 @@ describe('Neon Auth adapter', () => {
     ]);
     for (const call of fetchMock.mock.calls) expect(String(call[0])).toContain('disableCookieCache=true');
   });
-  it('sends OTP password resets to the Better Auth endpoint and propagates failures', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ success: true })).mockResolvedValueOnce(Response.json({ code: 'INVALID_OTP' }, { status: 400 }));
+  it('uses Neon SDK reset-link endpoints with the configured client origin', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({ status: true })).mockResolvedValueOnce(Response.json({ status: true })).mockResolvedValueOnce(Response.json({ code: 'INVALID_TOKEN' }, { status: 400 }));
     vi.stubGlobal('fetch', fetchMock);
     const client = createNeonAuthClient(env);
-    const input = { email: 'user@example.com', code: '123456', newPassword: 'long-password' };
-    expect(await client.resetPassword(input)).toEqual({ data: { success: true }, setCookies: [] });
-    const [url, options] = fetchMock.mock.calls[0];
-    expect(String(url)).toBe('https://auth.example.com/api/auth/email-otp/reset-password');
-    expect(JSON.parse(options.body)).toEqual({ email: input.email, otp: input.code, password: input.newPassword });
-    await expect(client.resetPassword(input)).rejects.toMatchObject({ status: 400, body: { code: 'INVALID_OTP' } });
+    await client.forgotPassword({ email: 'user@example.com' });
+    expect(String(fetchMock.mock.calls[0][0])).toBe('https://auth.example.com/api/auth/request-password-reset');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: 'user@example.com', redirectTo: 'https://client.example.com/reset-password' });
+    const input = { token: 'reset-token', newPassword: 'long-password' };
+    await client.resetPassword(input);
+    expect(String(fetchMock.mock.calls[1][0])).toBe('https://auth.example.com/api/auth/reset-password');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(input);
+    await expect(client.resetPassword(input)).rejects.toMatchObject({ status: 401, code: 'bad_jwt' });
   });
   it('propagates upstream session errors instead of treating outages as signed out', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ message: 'unavailable' }, { status: 503 })));

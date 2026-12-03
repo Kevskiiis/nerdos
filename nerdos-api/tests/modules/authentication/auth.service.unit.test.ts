@@ -25,12 +25,12 @@ beforeEach(() => {
 });
 
 describe('authentication service', () => {
-  it('registers without forwarding cookies and sends a verification code', async () => {
+  it('registers without forwarding cookies', async () => {
     client.signUp.mockResolvedValue({ data: {}, setCookies: cookies });
     const register = { ...input, name: 'First Last' };
     expect(await service.register(register)).toEqual({ message: expect.any(String) });
     expect(client.signUp).toHaveBeenCalledWith(register);
-    expect(client.resendVerification).toHaveBeenCalledWith({ email: user.email });
+    expect(client.resendVerification).not.toHaveBeenCalled();
   });
   it('forwards normalized verification cookies and requires an auto-login session', async () => {
     const response = await service.verifyEmail({ email: user.email, code: '123456' });
@@ -69,23 +69,18 @@ describe('authentication service', () => {
     expect(await service.getSession('cookie')).toBeNull();
     expect(await service.getMe('cookie')).toBeNull();
   });
-  it('resets the password, then revokes all sessions using a newly authenticated session', async () => {
-    const reset = { email: user.email, code: '123456', newPassword: 'new-password-123' };
+  it('resets the password and clears cookies without a temporary session', async () => {
+    const reset = { token: 'reset-token', newPassword: 'new-password-123' };
     const result = await service.resetPassword(reset);
     expect(client.resetPassword).toHaveBeenCalledWith(reset);
-    expect(client.signIn).toHaveBeenCalledWith({ email: user.email, password: reset.newPassword });
-    expect(client.revokeAllSessions).toHaveBeenCalledWith(token);
-    expect(client.resetPassword.mock.invocationCallOrder[0]).toBeLessThan(client.signIn.mock.invocationCallOrder[0]);
-    expect(client.signIn.mock.invocationCallOrder[0]).toBeLessThan(client.revokeAllSessions.mock.invocationCallOrder[0]);
+    expect(client.signIn).not.toHaveBeenCalled();
+    expect(client.revokeAllSessions).not.toHaveBeenCalled();
     expect(result.setCookies[0]).toContain('Max-Age=0');
   });
-  it('fails the reset when a revocation session is unavailable or revocation fails', async () => {
-    client.signIn.mockResolvedValueOnce({ data: { user }, setCookies: [] });
-    const reset = { email: user.email, code: '123456', newPassword: 'new-password-123' };
-    await expect(service.resetPassword(reset)).rejects.toMatchObject({ status: 503 });
-    expect(client.revokeAllSessions).not.toHaveBeenCalled();
-    client.revokeAllSessions.mockRejectedValueOnce({ status: 503 });
-    await expect(service.resetPassword(reset)).rejects.toMatchObject({ status: 503, retryable: true });
+  it('maps an invalid reset token without signing in', async () => {
+    client.resetPassword.mockRejectedValueOnce({ code: 'bad_jwt', status: 401 });
+    await expect(service.resetPassword({ token: 'expired', newPassword: 'new-password-123' })).rejects.toMatchObject({ status: 400, code: 'INVALID_OR_EXPIRED_CODE' });
+    expect(client.signIn).not.toHaveBeenCalled();
   });
   it('requests revocation of other sessions when changing password', async () => {
     const change = { currentPassword: 'old-password-123', newPassword: 'new-password-123' };

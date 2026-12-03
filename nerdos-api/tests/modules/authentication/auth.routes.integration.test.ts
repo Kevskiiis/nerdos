@@ -39,7 +39,7 @@ describe('authentication routes', () => {
     ['short', '12345', 'Verification code must be 6 digits.'],
     ['long', '1234567', 'Verification code must be 6 digits.'],
   ])('returns a friendly error for a %s verification code', async (_description, code, message) => {
-    for (const path of ['verify-email', 'reset-password']) {
+    for (const path of ['verify-email']) {
       const response = await app.inject({ method: 'POST', url: `/api/v1/auth/${path}`, payload: { email: user.email, code, newPassword: 'new-password-123' } });
       expect(response.statusCode).toBe(422);
       expect(errorResponseSchema.parse(response.json())).toMatchObject({ code: 'VALIDATION_ERROR', meta_data: { field_errors: expect.arrayContaining([expect.objectContaining({ path: '/code', message })]) } });
@@ -51,9 +51,20 @@ describe('authentication routes', () => {
     const verify = await app.inject({ method: 'POST', url: '/api/v1/auth/verify-email', payload: { email: user.email, code: ' 012345 ' } });
     expect(verify.statusCode).toBe(200);
     expect(client.verifyEmail).toHaveBeenCalledWith({ email: user.email, code: '012345' });
-    const reset = await app.inject({ method: 'POST', url: '/api/v1/auth/reset-password', payload: { email: user.email, code: ' 012345 ', newPassword: 'new-password-123' } });
+  });
+  it('requires a reset token and forwards a valid token', async () => {
+    const missing = await app.inject({ method: 'POST', url: '/api/v1/auth/reset-password', payload: { newPassword: 'new-password-123' } });
+    expect(missing.statusCode).toBe(422);
+    const reset = await app.inject({ method: 'POST', url: '/api/v1/auth/reset-password', payload: { token: ' reset-token ', newPassword: 'new-password-123' } });
     expect(reset.statusCode).toBe(200);
-    expect(client.resetPassword).toHaveBeenCalledWith({ email: user.email, code: '012345', newPassword: 'new-password-123' });
+    expect(client.resetPassword).toHaveBeenCalledWith({ token: 'reset-token', newPassword: 'new-password-123' });
+  });
+  it('returns a friendly error for an expired reset link without clearing cookies', async () => {
+    client.resetPassword.mockRejectedValueOnce({ code: 'bad_jwt', status: 401 });
+    const response = await app.inject({ method: 'POST', url: '/api/v1/auth/reset-password', payload: { token: 'expired-token', newPassword: 'new-password-123' } });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ code: 'INVALID_OR_EXPIRED_CODE' });
+    expect(cookies(response)).toEqual([]);
   });
   it.each([undefined, '', '   '])('requires a name when registration receives %s', async (name) => {
     const response = await app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: { ...registration, name } });
@@ -112,7 +123,7 @@ describe('authentication routes', () => {
   ])('rejects a %s new password on all three routes before password operations', async (_description, password, message) => {
     for (const [path, payload, field] of [
       ['register', { ...registration, password }, '/password'],
-      ['reset-password', { email: user.email, code: '123456', newPassword: password }, '/newPassword'],
+      ['reset-password', { token: 'reset-token', newPassword: password }, '/newPassword'],
       ['change-password', { currentPassword: 'legacy8', newPassword: password }, '/newPassword'],
     ] as const) {
       const response = await app.inject({ method: 'POST', url: `/api/v1/auth/${path}`, headers, payload });
@@ -163,16 +174,16 @@ describe('authentication routes', () => {
     expect(cookies(response)).toEqual(expect.arrayContaining([expect.stringContaining('Max-Age=0')]));
   });
   it('resets passwords, changes passwords, and revokes all sessions', async () => {
-    const reset = await app.inject({ method: 'POST', url: '/api/v1/auth/reset-password', payload: { email: user.email, code: '123456', newPassword: 'new-password-123' } });
+    const reset = await app.inject({ method: 'POST', url: '/api/v1/auth/reset-password', payload: { token: 'reset-token', newPassword: 'new-password-123' } });
     expect(reset.statusCode).toBe(200);
-    expect(client.revokeAllSessions).toHaveBeenCalledWith(token);
+    expect(client.revokeAllSessions).not.toHaveBeenCalled();
     expect(cookies(reset).every((cookie) => cookie.includes('Max-Age=0'))).toBe(true);
     const change = await app.inject({ method: 'POST', url: '/api/v1/auth/change-password', headers, payload: { currentPassword: 'old-password-123', newPassword: 'new-password-123' } });
     expect(change.statusCode).toBe(200);
     expect(client.changePassword).toHaveBeenCalledWith(token, { currentPassword: 'old-password-123', newPassword: 'new-password-123', revokeOtherSessions: true });
     const logout = await app.inject({ method: 'POST', url: '/api/v1/auth/logout-all', headers });
     expect(logout.statusCode).toBe(200);
-    expect(client.revokeAllSessions).toHaveBeenCalledTimes(2);
+    expect(client.revokeAllSessions).toHaveBeenCalledTimes(1);
     expect(cookies(logout).length).toBeGreaterThan(0);
     expect(cookies(logout).every((cookie) => cookie.includes('Max-Age=0'))).toBe(true);
   });

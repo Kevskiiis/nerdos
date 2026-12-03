@@ -16,7 +16,7 @@ export interface AuthClient {
   getSession(cookieHeader: string): Promise<RequestSession | null>;
   getMe(cookieHeader: string): Promise<AuthUser | null>;
   forgotPassword(input: { email: string }): Promise<AuthResult<unknown>>;
-  resetPassword(input: { email: string; code: string; newPassword: string }): Promise<AuthResult<unknown>>;
+  resetPassword(input: { token: string; newPassword: string }): Promise<AuthResult<unknown>>;
   changePassword(cookieHeader: string, input: { currentPassword: string; newPassword: string; revokeOtherSessions: boolean }): Promise<AuthResult<unknown>>;
 }
 
@@ -74,18 +74,8 @@ export function createNeonAuthClient(env: Pick<Env, 'NEON_AUTH_BASE_URL' | 'NEON
       return { sessionId: data.session.id, userId: data.session.userId, expiresAt: new Date(data.session.expiresAt).toISOString() };
     },
     getMe: async (cookie) => { const data = await session(cookie); return data?.user ? authUserSchema.parse(data.user) : null; },
-    forgotPassword: ({ email }) => run('', (server) => server.emailOtp.sendVerificationOtp({ email, type: 'forget-password' })),
-    // SDK 0.7.0-beta maps emailOtp.resetPassword to a different path; use the
-    // Better Auth OTP endpoint directly until its server mapping is corrected.
-    resetPassword: async ({ email, code, newPassword }) => {
-      const response = await fetch(new URL('email-otp/reset-password', `${env.NEON_AUTH_BASE_URL.replace(/\/$/, '')}/`), {
-        method: 'POST', headers: { 'content-type': 'application/json', origin: env.CLIENT_ORIGIN },
-        body: JSON.stringify({ email, otp: code, password: newPassword }),
-      });
-      const data: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw { status: response.status, body: data };
-      return { data, setCookies: normalizeCrossSiteCookies(response.headers.getSetCookie()) };
-    },
+    forgotPassword: ({ email }) => run('', (server) => server.requestPasswordReset({ email, redirectTo: new URL('/reset-password', env.CLIENT_ORIGIN).toString() })),
+    resetPassword: ({ token, newPassword }) => run('', (server) => server.resetPassword({ token, newPassword })),
     changePassword: (cookie, input) => run(cookie, (server) => server.changePassword(input)),
   };
 }

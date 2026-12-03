@@ -12,7 +12,7 @@ const mappings: Record<string, ErrorMapping> = {
   INVALID_EMAIL_OR_PASSWORD: credentials, INVALID_PASSWORD: credentials, INVALID_CREDENTIALS: credentials,
   EMAIL_NOT_VERIFIED: unverified, EMAIL_NOT_CONFIRMED: unverified,
   USER_ALREADY_EXISTS: duplicate, USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: duplicate, EMAIL_ALREADY_EXISTS: duplicate,
-  INVALID_OTP: invalidCode, OTP_EXPIRED: invalidCode, INVALID_TOKEN: invalidCode, EXPIRED_TOKEN: invalidCode,
+  INVALID_OTP: invalidCode, OTP_EXPIRED: invalidCode, INVALID_TOKEN: invalidCode, EXPIRED_TOKEN: invalidCode, BAD_JWT: invalidCode,
   INVALID_OR_EXPIRED_CODE: invalidCode, INVALID_RESET_TOKEN: invalidCode,
   SESSION_EXPIRED: unauthorized, SESSION_NOT_FOUND: unauthorized, INVALID_SESSION: unauthorized, UNAUTHORIZED: unauthorized,
   ECONNREFUSED: unavailable, ECONNRESET: unavailable, ETIMEDOUT: unavailable, ENOTFOUND: unavailable,

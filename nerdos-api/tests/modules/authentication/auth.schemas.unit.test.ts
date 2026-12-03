@@ -41,7 +41,8 @@ describe('authentication schemas', () => {
   });
   it('applies field rules in request and response schemas', () => {
     expect(registerBodySchema.parse({ name: ' First Last ', email: ' U@EXAMPLE.COM ', password: 'x'.repeat(12) })).toMatchObject({ name: 'First Last', email: 'u@example.com' });
-    expect(resetPasswordBodySchema.safeParse({ email: 'u@example.com', code: '123456', newPassword: 'short' }).success).toBe(false);
+    expect(resetPasswordBodySchema.safeParse({ token: 'reset-token', newPassword: 'short' }).success).toBe(false);
+    expect(resetPasswordBodySchema.safeParse({ token: '', newPassword: 'long-password-123' }).success).toBe(false);
     expect(changePasswordBodySchema.safeParse({ currentPassword: 'x'.repeat(12), newPassword: 'y'.repeat(12) }).success).toBe(true);
     expect(messageResponseSchema.safeParse({ message: 'Done' }).success).toBe(true);
   });

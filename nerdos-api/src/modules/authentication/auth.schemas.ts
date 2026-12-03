@@ -72,7 +72,7 @@ export const meResponseSchema = authUserResponseSchema;
 /** Validates a forgot-password request. */
 export const forgotPasswordBodySchema = z.object({ email: emailSchema });
 /** Validates a password-reset request. */
-export const resetPasswordBodySchema = z.object({ email: emailSchema, code: otpCodeSchema, newPassword: newPasswordSchema });
+export const resetPasswordBodySchema = z.object({ token: z.string().trim().min(1, 'A reset link is required.'), newPassword: newPasswordSchema });
 /** Validates a password-change request. */
 export const changePasswordBodySchema = z.object({ currentPassword: existingPasswordSchema, newPassword: newPasswordSchema })
   .refine((data) => data.newPassword !== data.currentPassword, { message: 'New password must be different from current password.', path: ['newPassword'] });
