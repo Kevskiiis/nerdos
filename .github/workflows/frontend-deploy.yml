@@ -1,0 +1,35 @@
+name: Deploy frontend
+
+on:
+  workflow_run:
+    workflows: [Frontend CI]
+    branches: [main]
+    types: [completed]
+
+concurrency:
+  group: frontend-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy frontend to Railway
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Install Railway CLI
+        run: npm install --global @railway/cli@5.77.0
+      - name: Deploy to Railway
+        working-directory: nerdos-web
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_FRONTEND_TOKEN }}
+          RAILWAY_SERVICE: ${{ vars.RAILWAY_FRONTEND_SERVICE }}
+          RAILWAY_ENVIRONMENT: ${{ vars.RAILWAY_ENVIRONMENT }}
+        run: railway up . --path-as-root --ci --service "$RAILWAY_SERVICE" --environment "$RAILWAY_ENVIRONMENT"
