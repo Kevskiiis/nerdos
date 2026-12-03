@@ -145,6 +145,21 @@ Do not put secrets in the frontend. Only public browser configuration may use Vi
 
 Use `.env.example` as the committed template. Never commit `.env` or contain backend service-role credentials in web code. The root [`.gitignore`](../.gitignore) enforces this boundary.
 
+## Production Docker Image
+
+Build the image from the frontend directory, supplying the public URL that browsers should use to reach the API:
+
+```bash
+docker build --build-arg VITE_API_BASE_URL=http://localhost:3000 -t nerdos-web:local .
+docker run --rm -p 127.0.0.1:8080:8080 nerdos-web:local
+```
+
+Open `http://localhost:8080`. The image serves the compiled app using an unprivileged Nginx process and supports direct navigation to frontend routes.
+
+`VITE_API_BASE_URL` must be an absolute HTTP or HTTPS URL. Vite embeds it in the browser bundle at build time, so it is public and must never contain a secret. Build a separate image with the appropriate API URL for each environment; changing a container environment variable after the build will not change it. For a remote deployment, use an API URL reachable by the user's browser rather than `localhost`.
+
+The Docker build uses the pnpm lockfile and a BuildKit cache for dependencies. If a private registry is needed, provide its npm configuration as a BuildKit secret: `docker build --secret id=npmrc,src=/path/to/.npmrc --build-arg VITE_API_BASE_URL=https://api.example.com -t nerdos-web .`.
+
 ## Troubleshooting
 
 ### The app shows old or incompatible demo data
