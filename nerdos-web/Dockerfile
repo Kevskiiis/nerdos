@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS dependencies
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS dependencies
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@12.23.0 --activate
 COPY package.json pnpm-lock.yaml ./
